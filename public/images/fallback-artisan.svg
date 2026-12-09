@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f5ead8"/>
+      <stop offset="100%" stop-color="#e5d5bc"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#bg)"/>
+  <circle cx="300" cy="260" r="110" fill="#ffffff" opacity="0.7"/>
+  <path d="M250 220 C250 185 350 185 350 220 L365 320 C365 355 235 355 235 320 Z" fill="#a65f3d" opacity="0.85"/>
+  <ellipse cx="300" cy="220" rx="50" ry="12" fill="#315b43"/>
+  <text x="300" y="425" font-family="Arial, sans-serif" font-size="26" font-weight="bold" fill="#315b43" text-anchor="middle">Darna Market 🇹🇳</text>
+  <text x="300" y="460" font-family="Arial, sans-serif" font-size="16" fill="#64748b" text-anchor="middle">Artisanat &amp; Terroir Tunisien</text>
+</svg>

@@ -1,0 +1,78 @@
+<div class="drawer-backdrop" (click)="close()">
+  <aside class="drawer-panel" (click)="$event.stopPropagation()">
+    <div class="drawer-header">
+      <div>
+        <h3>🛒 Mon Panier ({{ marketService.cartItemCount() }})</h3>
+        @if (marketService.currentRole() === 'supplier') {
+          <span class="b2b-pill">Tarifs Fournisseur B2B appliqués</span>
+        }
+      </div>
+      <button class="close-btn" (click)="close()">✕</button>
+    </div>
+
+    <div class="drawer-body">
+      @if (marketService.cart().length === 0) {
+        <div class="empty-cart">
+          <div class="empty-icon">🧺</div>
+          <h4>Votre panier est vide</h4>
+          <p>Découvrez nos produits artisanaux tunisiens, produits du terroir et matières premières B2B.</p>
+          <button class="btn-explore" (click)="exploreShop()">Découvrir nos produits</button>
+        </div>
+      } @else {
+        <div class="cart-list">
+          @for (item of marketService.cart(); track item.product.id) {
+            <div class="cart-row">
+              <img [src]="item.product.image" [alt]="item.product.name" (error)="onImgError($event)" />
+              <div class="cart-info">
+                <h4>{{ item.product.name }}</h4>
+                <span class="cat-sub">{{ item.product.category }} • Stock max: {{ item.product.stock }}</span>
+                <div class="price-qty-row">
+                  <strong class="unit-price">{{ item.unitPrice }} DT</strong>
+                  <div class="qty-controls">
+                    <button (click)="marketService.updateCartQuantity(item.product.id, item.quantity - 1)" title="Diminuer">-</button>
+                    <span>{{ item.quantity }}</span>
+                    <button (click)="marketService.updateCartQuantity(item.product.id, item.quantity + 1)" [disabled]="item.quantity >= item.product.stock" title="Augmenter">+</button>
+                  </div>
+                </div>
+              </div>
+              <div class="row-right">
+                <strong>{{ item.unitPrice * item.quantity }} DT</strong>
+                <button class="btn-remove" (click)="marketService.removeFromCart(item.product.id)" title="Retirer">🗑️</button>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </div>
+
+    @if (marketService.cart().length > 0) {
+      <div class="drawer-footer">
+        <div class="summary-lines">
+          <div>
+            <span>Sous-total :</span>
+            <span>{{ marketService.cartSubtotal() }} DT</span>
+          </div>
+          <div>
+            <span>Livraison Tunisie :</span>
+            @if (marketService.cartShipping() === 0) {
+              <span class="free">Gratuite (B2B ≥ 100 DT)</span>
+            } @else {
+              <span>{{ marketService.cartShipping() }} DT</span>
+            }
+          </div>
+          <div class="total-line">
+            <strong>Total TTC :</strong>
+            <strong>{{ marketService.cartTotal() }} DT</strong>
+          </div>
+        </div>
+
+        <div class="footer-btns">
+          <button class="btn-clear" (click)="marketService.clearCart()">Vider</button>
+          <button class="btn-checkout" (click)="proceedToCheckout()">
+            Passer au Paiement (D17 / CB) ➔
+          </button>
+        </div>
+      </div>
+    }
+  </aside>
+</div>

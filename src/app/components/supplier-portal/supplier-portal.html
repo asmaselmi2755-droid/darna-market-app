@@ -1,0 +1,420 @@
+<section class="supplier-container">
+
+  @if (selectedSupplier(); as sup) {
+    <!-- SUPPLIER PROFILE HEADER -->
+    <div class="supplier-header-card">
+      <div class="header-left">
+        <div class="supplier-avatar">🏭</div>
+        <div>
+          <div class="sup-title-row">
+            <h2>{{ sup.name }}</h2>
+            <span class="badge-city">📍 {{ sup.city }}</span>
+            <span class="badge-role">Fournisseur & Artisan Agréé</span>
+          </div>
+          <p class="specialty-text">{{ sup.specialty }} — Tél : {{ sup.phone }}</p>
+        </div>
+      </div>
+
+      <!-- Switch Supplier Profile -->
+      <div class="header-right">
+        <label>Changer d'Atelier Fournisseur :</label>
+        <select [value]="marketService.activeSupplierId()" (change)="changeActiveSupplier($any($event.target).value)">
+          @for (s of marketService.suppliers(); track s.id) {
+            <option [value]="s.id">{{ s.name }} ({{ s.city }})</option>
+          }
+        </select>
+      </div>
+    </div>
+
+    <!-- KPI METRICS -->
+    <div class="stats-row">
+      <div class="stat-box primary">
+        <span class="stat-label">🛒 Total Achats Fournisseur (B2B)</span>
+        <strong class="stat-val">{{ sup.totalB2BPurchasesDT }} DT</strong>
+        <span class="stat-sub">Matières premières & stocks achetés</span>
+      </div>
+
+      <div class="stat-box success">
+        <span class="stat-label">💰 Solde Ventes à percevoir</span>
+        <strong class="stat-val">{{ sup.balanceDT.toFixed(2) }} DT</strong>
+        <span class="stat-sub">Virements D17 / Virement bancaire</span>
+      </div>
+
+      <div class="stat-box warning">
+        <span class="stat-label">📦 Articles au Catalogue</span>
+        <strong class="stat-val">{{ myProducts().length }} produits</strong>
+        <span class="stat-sub">En vente sur la marketplace</span>
+      </div>
+
+      <div class="stat-box neutral">
+        <span class="stat-label">⭐ Note Qualité Artisan</span>
+        <strong class="stat-val">{{ sup.rating }} / 5.0</strong>
+        <span class="stat-sub">Avis clients & conformité</span>
+      </div>
+    </div>
+
+    <!-- SUPPLIER NAVIGATION TABS -->
+    <div class="portal-nav">
+      <button class="nav-tab" [class.active]="activeTab() === 'b2b-buy'" (click)="setTab('b2b-buy')">
+        🛒 Acheter en tant que Fournisseur (Tarifs B2B)
+      </button>
+      <button class="nav-tab" [class.active]="activeTab() === 'my-purchases'" (click)="setTab('my-purchases')">
+        📜 Mes Achats B2B ({{ myPurchases().length }})
+      </button>
+      <button class="nav-tab" [class.active]="activeTab() === 'my-sales'" (click)="setTab('my-sales')">
+        💵 Commandes Reçues ({{ mySales().length }})
+      </button>
+      <button class="nav-tab" [class.active]="activeTab() === 'my-products'" (click)="setTab('my-products')">
+        🏺 Mes Produits ({{ myProducts().length }})
+      </button>
+      <button class="nav-tab" [class.active]="activeTab() === 'add-product'" (click)="setTab('add-product')">
+        ➕ Publier un Produit
+      </button>
+    </div>
+
+    <!-- TAB 1: BUY AS SUPPLIER (B2B WHOLESALE & RAW MATERIALS) -->
+    @if (activeTab() === 'b2b-buy') {
+      <div class="tab-content">
+        <div class="banner-b2b">
+          <div>
+            <h3>Approvisionnement Fournisseur & Matières Premières B2B</h3>
+            <p>
+              En tant que fournisseur sur <strong>Darna Market</strong>, vous bénéficiez de tarifs grossistes exclusifs 
+              (remise de 25% à 40%) sur les matières premières artisanales et les produits du réseau.
+              Réglez facilement par <strong>D17</strong> ou <strong>Carte Bancaire</strong> avec validation sécurisée.
+            </p>
+          </div>
+          <div class="b2b-discount-badge">
+            Remise Fournisseur : Jusqu'à -40%
+          </div>
+        </div>
+
+        <div class="b2b-products-grid">
+          @for (product of b2bProducts(); track product.id) {
+            <div class="b2b-card" [class.is-raw]="product.isRawMaterial">
+              <div class="card-img-wrap">
+                <img [src]="product.image" [alt]="product.name" (error)="onImgError($event)" />
+                @if (product.isRawMaterial) {
+                  <span class="badge-raw">Matière Première B2B</span>
+                } @else {
+                  <span class="badge-inter-sup">Partenaire : {{ product.supplierName }}</span>
+                }
+              </div>
+
+              <div class="card-content">
+                <div class="category-tag">{{ product.category }} — Réf : {{ product.sku }}</div>
+                <h4>{{ product.name }}</h4>
+                <p class="desc">{{ product.description }}</p>
+
+                <div class="pricing-comparison">
+                  <div class="price-col">
+                    <span class="lbl">Prix Public</span>
+                    <span class="old-price">{{ product.price }} DT</span>
+                  </div>
+                  <div class="price-col b2b">
+                    <span class="lbl">Votre Prix Fournisseur</span>
+                    <strong class="b2b-price">{{ product.supplierPrice }} DT</strong>
+                  </div>
+                  <div class="saving-badge">
+                    Économie : {{ product.price - product.supplierPrice }} DT
+                  </div>
+                </div>
+
+                <div class="stock-info">
+                  <span>Stock disponible : <strong>{{ product.stock }} unités</strong></span>
+                </div>
+
+                <div class="action-buttons">
+                  <button class="btn-buy-b2b" [disabled]="product.stock <= 0" (click)="buyAsSupplier(product)">
+                    {{ product.stock > 0 ? '⚡ Acheter (D17 / CB)' : 'Rupture' }}
+                  </button>
+                  <button class="btn-cart-b2b" [disabled]="product.stock < 5" (click)="addBatchToCart(product, 5)">
+                    +5 au panier
+                  </button>
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- TAB 2: MY PURCHASES HISTORY -->
+    @if (activeTab() === 'my-purchases') {
+      <div class="tab-content">
+        <div class="section-top-bar">
+          <div>
+            <h3>Historique des Achats B2B de {{ sup.name }}</h3>
+            <p>Suivi de vos commandes d'approvisionnement et paiements</p>
+          </div>
+          <button class="btn-primary" (click)="setTab('b2b-buy')">🛒 Nouvel achat B2B</button>
+        </div>
+
+        @if (myPurchases().length === 0) {
+          <div class="empty-state">
+            <p>Cet atelier n'a pas encore passé d'achat fournisseur.</p>
+            <button class="btn-primary" (click)="setTab('b2b-buy')">Parcourir le catalogue B2B</button>
+          </div>
+        } @else {
+          <div class="purchases-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>N° Commande</th>
+                  <th>Date</th>
+                  <th>Articles Achetés</th>
+                  <th>Mode Paiement</th>
+                  <th>Statut Paiement</th>
+                  <th>Statut Livraison</th>
+                  <th>Montant Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (order of myPurchases(); track order.id) {
+                  <tr>
+                    <td><strong>{{ order.orderNumber }}</strong></td>
+                    <td>{{ order.date }}</td>
+                    <td>
+                      @for (it of order.items; track it.productId) {
+                        <div>{{ it.quantity }}x {{ it.productName }}</div>
+                      }
+                    </td>
+                    <td>
+                      @if (order.paymentMethod === 'd17') {
+                        <span class="badge-d17">📱 D17 ({{ order.paymentDetails.d17Phone }})</span>
+                      } @else if (order.paymentMethod === 'credit_card') {
+                        <span class="badge-cb">💳 Carte Bancaire</span>
+                      } @else {
+                        <span class="badge-cod">💵 Espèces</span>
+                      }
+                    </td>
+                    <td>
+                      <span class="status-pill" [class.paid]="order.paymentStatus === 'paid'" [class.pending]="order.paymentStatus === 'pending'">
+                        {{ order.paymentStatus === 'paid' ? 'Payé ✓' : 'En attente' }}
+                      </span>
+                    </td>
+                    <td><span class="status-pill blue">{{ order.orderStatus }}</span></td>
+                    <td><strong class="price-highlight">{{ order.totalAmount }} DT</strong></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+    }
+
+    <!-- TAB 3: MY SALES -->
+    @if (activeTab() === 'my-sales') {
+      <div class="tab-content">
+        <div class="section-top-bar">
+          <div>
+            <h3>Commandes Clients reçues pour {{ sup.name }}</h3>
+            <p>Suivi des ventes de vos créations sur la marketplace</p>
+          </div>
+        </div>
+
+        @if (mySales().length === 0) {
+          <div class="empty-state">
+            <p>Aucune commande client reçue pour le moment.</p>
+          </div>
+        } @else {
+          <div class="purchases-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>N° Commande</th>
+                  <th>Client</th>
+                  <th>Ville</th>
+                  <th>Articles</th>
+                  <th>Paiement</th>
+                  <th>Statut</th>
+                  <th>Total Commande</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (order of mySales(); track order.id) {
+                  <tr>
+                    <td><strong>{{ order.orderNumber }}</strong></td>
+                    <td>{{ order.customerName }}</td>
+                    <td>{{ order.customerCity }}</td>
+                    <td>
+                      @for (it of order.items; track it.productId) {
+                        <div>{{ it.quantity }}x {{ it.productName }}</div>
+                      }
+                    </td>
+                    <td>
+                      <span class="status-pill" [class.paid]="order.paymentStatus === 'paid'" [class.pending]="order.paymentStatus === 'pending'">
+                        {{ order.paymentMethod.toUpperCase() }} — {{ order.paymentStatus === 'paid' ? 'Payé' : 'Attente' }}
+                      </span>
+                    </td>
+                    <td><span class="status-pill blue">{{ order.orderStatus }}</span></td>
+                    <td><strong>{{ order.totalAmount }} DT</strong></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+    }
+
+    <!-- TAB 4: MY PRODUCTS -->
+    @if (activeTab() === 'my-products') {
+      <div class="tab-content">
+        <div class="section-top-bar">
+          <h3>Produits mis en vente par {{ sup.name }}</h3>
+          <button class="btn-primary" (click)="setTab('add-product')">➕ Ajouter un produit</button>
+        </div>
+
+        <div class="my-products-grid">
+          @for (prod of myProducts(); track prod.id) {
+            <div class="my-prod-card">
+              <img [src]="prod.image" [alt]="prod.name" (error)="onImgError($event)" />
+              <div class="my-prod-info">
+                <span class="category-tag">{{ prod.category }}</span>
+                <h4>{{ prod.name }}</h4>
+                <div class="dual-prices">
+                  <span>Prix Client : <strong>{{ prod.price }} DT</strong></span>
+                  <span>Prix B2B : <strong>{{ prod.supplierPrice }} DT</strong></span>
+                </div>
+                <div class="stock-pill" [class.low]="prod.stock <= prod.minStockAlert">
+                  Stock actuel : {{ prod.stock }} unités
+                  @if (prod.stock <= prod.minStockAlert) {
+                    <span>(Stock bas !)</span>
+                  }
+                </div>
+                <div class="prod-crud-actions">
+                  <button class="btn-edit-sm" (click)="openEditProduct(prod)">✏️ Modifier</button>
+                  <button class="btn-del-sm" (click)="deleteProduct(prod)">🗑️ Retirer</button>
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- TAB 5: ADD NEW PRODUCT -->
+    @if (activeTab() === 'add-product') {
+      <div class="tab-content">
+        <div class="form-card">
+          <h3>Publier un nouveau produit artisanal ou matière première</h3>
+          <p class="form-desc">Publiez votre création sur la marketplace Darna Market.</p>
+
+          @if (productError()) {
+            <div class="alert-error">{{ productError() }}</div>
+          }
+
+          <form (ngSubmit)="submitNewProduct()">
+            <div class="form-row">
+              <div class="form-group flex-2">
+                <label>Nom du produit / Matière première *</label>
+                <input type="text" [value]="newProductName()" (input)="newProductName.set($any($event.target).value)" placeholder="ex: Service à café en poterie émaillée" required />
+              </div>
+
+              <div class="form-group">
+                <label>Catégorie *</label>
+                <select [value]="newProductCategory()" (change)="newProductCategory.set($any($event.target).value)">
+                  <option value="Poterie">🏺 Poterie & Céramique</option>
+                  <option value="Artisanat">🧺 Vannerie & Artisanat</option>
+                  <option value="Produits du terroir">🫒 Produits du terroir</option>
+                  <option value="Textiles">🧵 Textiles & Tapis</option>
+                  <option value="Matières premières (B2B)">📦 Matières premières (B2B)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>Prix Public Client (DT) *</label>
+                <input type="number" [value]="newProductPrice()" (input)="newProductPrice.set(+$any($event.target).value)" min="1" required />
+              </div>
+
+              <div class="form-group">
+                <label>Prix Fournisseur B2B (DT) *</label>
+                <input type="number" [value]="newProductSupplierPrice()" (input)="newProductSupplierPrice.set(+$any($event.target).value)" min="1" required />
+              </div>
+
+              <div class="form-group">
+                <label>Stock Initial *</label>
+                <input type="number" [value]="newProductStock()" (input)="newProductStock.set(+$any($event.target).value)" min="1" required />
+              </div>
+
+              <div class="form-group">
+                <label>Seuil Alerte Stock *</label>
+                <input type="number" [value]="newProductMinStock()" (input)="newProductMinStock.set(+$any($event.target).value)" min="1" required />
+              </div>
+            </div>
+
+            <div class="form-group checkbox-group">
+              <label class="checkbox-label">
+                <input type="checkbox" [checked]="isRawMaterial()" (change)="isRawMaterial.set($any($event.target).checked)" />
+                <span>Marquer comme Matière Première B2B (approvisionnement inter-fournisseurs)</span>
+              </label>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>Importer une photo depuis votre PC</label>
+                <input type="file" accept="image/*" (change)="onFileSelected($event)" />
+              </div>
+              <div class="form-group">
+                <label>Ou choisir une photo studio</label>
+                <select [value]="newProductImage()" (change)="newProductImage.set($any($event.target).value)">
+                  @for (img of presetImages; track img.url) {
+                    <option [value]="img.url">{{ img.label }}</option>
+                  }
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Description du produit</label>
+              <textarea [value]="newProductDesc()" (input)="newProductDesc.set($any($event.target).value)" rows="3" placeholder="Détails de fabrication, techniques artisanales utilisées..."></textarea>
+            </div>
+
+            <div class="form-actions">
+              <button type="button" class="btn-secondary" (click)="setTab('my-products')">Annuler</button>
+              <button type="submit" class="btn-primary" [disabled]="isSubmitting()">
+                {{ isSubmitting() ? 'Enregistrement...' : 'Enregistrer et Mettre en Ligne' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    }
+  }
+
+  <!-- EDIT PRODUCT MODAL -->
+  @if (editingProduct(); as ep) {
+    <div class="modal-backdrop" (click)="editingProduct.set(null)">
+      <div class="edit-modal-card" (click)="$event.stopPropagation()">
+        <h3>Modifier : {{ ep.name }}</h3>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Prix Client (DT)</label>
+            <input type="number" [value]="editPrice()" (input)="editPrice.set(+$any($event.target).value)" min="1" />
+          </div>
+          <div class="form-group">
+            <label>Prix Fournisseur B2B (DT)</label>
+            <input type="number" [value]="editSupplierPrice()" (input)="editSupplierPrice.set(+$any($event.target).value)" min="1" />
+          </div>
+          <div class="form-group">
+            <label>Stock</label>
+            <input type="number" [value]="editStock()" (input)="editStock.set(+$any($event.target).value)" min="0" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Description</label>
+          <textarea [value]="editDesc()" (input)="editDesc.set($any($event.target).value)" rows="3"></textarea>
+        </div>
+        <div class="form-actions">
+          <button class="btn-secondary" (click)="editingProduct.set(null)">Annuler</button>
+          <button class="btn-primary" (click)="saveProductEdit()">Enregistrer</button>
+        </div>
+      </div>
+    </div>
+  }
+
+</section>

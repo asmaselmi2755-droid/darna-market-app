@@ -1,9 +1,12 @@
+
 {
   "name": "darna-market",
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
+    "dev": "node server/dev.js",
+    "server": "node server/index.js",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test"

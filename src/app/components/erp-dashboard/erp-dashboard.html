@@ -1,0 +1,752 @@
+<section class="erp-container">
+
+  <!-- ERP TOP HEADER -->
+  <div class="erp-header">
+    <div class="erp-title-block">
+      <div class="erp-logo-icon">📊</div>
+      <div>
+        <h2>ERP Darna Market — Gestion Intégrée</h2>
+        <p class="erp-subtitle">Stocks, Commandes, Facturation Tunisienne, Fournisseurs & Admins Secondaires</p>
+      </div>
+    </div>
+
+    <!-- ROLE BADGE & PERMISSIONS SUMMARY -->
+    <div class="admin-role-card" [class.secondary]="!isSuperAdmin()" [class.super]="isSuperAdmin()">
+      <div class="role-badge-header">
+        @if (!isSuperAdmin()) {
+          <span class="role-icon">🛡️</span>
+          <div>
+            <strong>ADMIN SECONDAIRE (Opérateur)</strong>
+            <span class="role-desc">Habilitations opérationnelles déléguées</span>
+          </div>
+        } @else {
+          <span class="role-icon">👑</span>
+          <div>
+            <strong>ADMIN PRINCIPAL (Super Admin)</strong>
+            <span class="role-desc">Accès intégral Direction, Finances & Équipe</span>
+          </div>
+        }
+      </div>
+
+      <div class="permissions-pill-list">
+        <span class="perm-tag allowed">✓ Validation Paiements D17/CB</span>
+        <span class="perm-tag allowed">✓ Expédition Commandes</span>
+        <span class="perm-tag allowed">✓ Ajustement Stocks</span>
+        @if (!isSuperAdmin()) {
+          <span class="perm-tag restricted" title="Action réservée au Super Admin">✕ Gestion Admins & Export CSV</span>
+        } @else {
+          <span class="perm-tag allowed">✓ Gestion Admins & Export CSV</span>
+        }
+      </div>
+    </div>
+  </div>
+
+  <!-- ERP NAVIGATION TABS -->
+  <div class="erp-nav">
+    <button class="nav-tab" [class.active]="activeTab() === 'overview'" (click)="setTab('overview')">
+      📈 Tableau de Bord
+    </button>
+    <button class="nav-tab" [class.active]="activeTab() === 'orders'" (click)="setTab('orders')">
+      📑 Commandes & Factures ({{ marketService.orders().length }})
+      @if (marketService.erpPendingOrdersCount() > 0) {
+        <span class="badge-pending-count">{{ marketService.erpPendingOrdersCount() }}</span>
+      }
+    </button>
+    <button class="nav-tab" [class.active]="activeTab() === 'inventory'" (click)="setTab('inventory')">
+      📦 Stocks ({{ marketService.products().length }})
+      @if (marketService.erpLowStockProducts().length > 0) {
+        <span class="badge-alert-count">⚠️ {{ marketService.erpLowStockProducts().length }}</span>
+      }
+    </button>
+    <button class="nav-tab" [class.active]="activeTab() === 'suppliers'" (click)="setTab('suppliers')">
+      🏭 Fournisseurs ({{ marketService.suppliers().length }})
+    </button>
+    <button class="nav-tab" [class.active]="activeTab() === 'admins'" (click)="setTab('admins')">
+      🛡️ Admins Secondaires ({{ marketService.admins().length }})
+    </button>
+    <button class="nav-tab" [class.active]="activeTab() === 'messages'" (click)="setTab('messages')">
+      📩 Messages ({{ marketService.erpUnreadMessagesCount() }})
+    </button>
+    <button class="nav-tab" [class.active]="activeTab() === 'audit'" (click)="setTab('audit')">
+      📜 Journal d'Audit
+    </button>
+  </div>
+
+  <!-- TAB 1: OVERVIEW & KPIS -->
+  @if (activeTab() === 'overview') {
+    <div class="tab-pane">
+      @if (isSuperAdmin()) {
+        <div class="super-actions-bar">
+          <span>Outils Direction (Admin Principal) :</span>
+          <button class="btn-export-csv" (click)="exportOrdersCsv()">📥 Exporter Rapport Comptable (CSV)</button>
+        </div>
+      }
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-icon-wrap green">💵</div>
+          <div class="kpi-content">
+            <span class="kpi-title">Chiffre d'Affaires Encaissé</span>
+            <strong class="kpi-number">{{ marketService.erpTotalRevenue() }} DT</strong>
+            <span class="kpi-trend">Transactions D17 & Carte Bancaire</span>
+          </div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-icon-wrap blue">📦</div>
+          <div class="kpi-content">
+            <span class="kpi-title">Total des Commandes</span>
+            <strong class="kpi-number">{{ marketService.erpTotalOrdersCount() }}</strong>
+            <span class="kpi-trend">{{ marketService.erpPendingOrdersCount() }} en attente de validation</span>
+          </div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-icon-wrap amber">🏺</div>
+          <div class="kpi-content">
+            <span class="kpi-title">Valeur du Stock d'Entrepôt</span>
+            <strong class="kpi-number">{{ marketService.erpStockValue() }} DT</strong>
+            <span class="kpi-trend">Valorisé aux coûts d'achat fournisseurs</span>
+          </div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-icon-wrap purple">👥</div>
+          <div class="kpi-content">
+            <span class="kpi-title">Fournisseurs Actifs</span>
+            <strong class="kpi-number">{{ marketService.suppliers().length }} Ateliers</strong>
+            <span class="kpi-trend">Nabeul, Gabès, Kairouan, Sahel</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="dashboard-split-row">
+        <div class="dash-card">
+          <div class="dash-card-header">
+            <h3>💳 Répartition des Règlements (D17 vs CB)</h3>
+          </div>
+          <div class="payment-stats-display">
+            <div class="payment-stat-box d17-stat">
+              <div class="p-header">
+                <span class="badge-d17-lg">D17</span>
+                <span>Paiement Mobile Postal</span>
+              </div>
+              <strong class="p-count">{{ marketService.erpD17PaymentsCount() }} Commandes ({{ d17Percentage() }}%)</strong>
+              <div class="progress-bar">
+                <div class="progress-fill d17-fill" [style.width.%]="d17Percentage()"></div>
+              </div>
+              <span class="p-sub">Virements mobiles instantanés en Tunisie</span>
+            </div>
+
+            <div class="payment-stat-box cb-stat">
+              <div class="p-header">
+                <span class="cb-icon-lg">💳</span>
+                <span>Cartes Bancaires & CIB</span>
+              </div>
+              <strong class="p-count">{{ marketService.erpCardPaymentsCount() }} Commandes ({{ cardPercentage() }}%)</strong>
+              <div class="progress-bar">
+                <div class="progress-fill cb-fill" [style.width.%]="cardPercentage()"></div>
+              </div>
+              <span class="p-sub">Paiements sécurisés Monétique Tunisie</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="dash-card">
+          <div class="dash-card-header">
+            <h3>⚠️ Alertes Stocks & Réassort Urgent</h3>
+            <span class="badge-count">{{ marketService.erpLowStockProducts().length }} articles critiques</span>
+          </div>
+
+          @if (marketService.erpLowStockProducts().length === 0) {
+            <p class="empty-text">Tous les niveaux de stock sont optimaux.</p>
+          } @else {
+            <div class="alert-products-list">
+              @for (p of marketService.erpLowStockProducts(); track p.id) {
+                <div class="alert-prod-item">
+                  <div>
+                    <strong>{{ p.name }}</strong>
+                    <p class="sku-tag">SKU: {{ p.sku }} | Fournisseur: {{ p.supplierName }}</p>
+                  </div>
+                  <div class="alert-actions">
+                    <span class="stock-critical">Reste: {{ p.stock }} (Min: {{ p.minStockAlert }})</span>
+                    <button class="btn-sm-primary" (click)="openStockModal(p)">Réapprovisionner</button>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- TAB 2: ORDERS & INVOICES -->
+  @if (activeTab() === 'orders') {
+    <div class="tab-pane">
+      <div class="orders-toolbar">
+        <div class="filter-group">
+          <label>Filtrer :</label>
+          <button class="pill-btn" [class.active]="orderFilter() === 'all'" (click)="orderFilter.set('all')">Toutes ({{ marketService.orders().length }})</button>
+          <button class="pill-btn" [class.active]="orderFilter() === 'pending'" (click)="orderFilter.set('pending')">À Valider</button>
+          <button class="pill-btn" [class.active]="orderFilter() === 'paid'" (click)="orderFilter.set('paid')">Payées</button>
+          <button class="pill-btn" [class.active]="orderFilter() === 'd17'" (click)="orderFilter.set('d17')">D17</button>
+          <button class="pill-btn" [class.active]="orderFilter() === 'credit_card'" (click)="orderFilter.set('credit_card')">Carte CB</button>
+          <button class="pill-btn" [class.active]="orderFilter() === 'cash_on_delivery'" (click)="orderFilter.set('cash_on_delivery')">Espèces</button>
+        </div>
+
+        <input
+          type="text"
+          class="order-search-input"
+          [value]="orderSearch()"
+          (input)="orderSearch.set($any($event.target).value)"
+          placeholder="🔍 Rechercher CMD, client, ville, tél..." />
+      </div>
+
+      <div class="table-card">
+        <table class="erp-table">
+          <thead>
+            <tr>
+              <th>Réf & Facture</th>
+              <th>Date</th>
+              <th>Client / Bénéficiaire</th>
+              <th>Articles</th>
+              <th>Total DT</th>
+              <th>Mode Paiement</th>
+              <th>Statut Paiement</th>
+              <th>Statut Livraison</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (order of filteredOrders(); track order.id) {
+              <tr>
+                <td>
+                  <strong>{{ order.orderNumber }}</strong>
+                  <div class="sub-invoice">{{ order.invoiceNumber }}</div>
+                </td>
+                <td>{{ order.date }}</td>
+                <td>
+                  <strong>{{ order.customerName }}</strong>
+                  <div class="sub-city">📍 {{ order.customerCity }} — {{ order.customerPhone }}</div>
+                  @if (order.customerRole === 'supplier') {
+                    <span class="badge-role-tag">Fournisseur Acheteur B2B</span>
+                  }
+                </td>
+                <td>
+                  <span class="item-count-tag">{{ order.items.length }} article(s)</span>
+                  <div class="item-first-title">{{ order.items[0]?.productName }}</div>
+                </td>
+                <td><strong class="total-dt">{{ order.totalAmount }} DT</strong></td>
+                <td>
+                  @if (order.paymentMethod === 'd17') {
+                    <div class="badge-d17">
+                      <span>📱 D17</span>
+                      <small>{{ order.paymentDetails.d17Phone }}</small>
+                    </div>
+                  } @else if (order.paymentMethod === 'credit_card') {
+                    <div class="badge-cb">
+                      <span>💳 Carte CB</span>
+                      <small>{{ order.paymentDetails.cardNumber }}</small>
+                    </div>
+                  } @else {
+                    <div class="badge-cod">💵 Espèces</div>
+                  }
+                </td>
+                <td>
+                  @if (order.paymentStatus === 'paid') {
+                    <span class="status-badge green">✓ Payé</span>
+                    @if (order.validatedBy) {
+                      <div class="sub-val">Par: {{ order.validatedBy }}</div>
+                    }
+                  } @else {
+                    <span class="status-badge amber">⏳ En attente validation</span>
+                  }
+                </td>
+                <td>
+                  <select [value]="order.orderStatus" (change)="updateOrderStatus(order, $any($event.target).value)" class="status-select">
+                    <option value="pending_payment">En attente paiement</option>
+                    <option value="validated">Validée</option>
+                    <option value="processing">En préparation</option>
+                    <option value="shipped">Expédiée</option>
+                    <option value="delivered">Livrée ✓</option>
+                    <option value="cancelled">Annulée</option>
+                  </select>
+                </td>
+                <td class="actions-cell">
+                  @if (order.paymentStatus !== 'paid' && order.orderStatus !== 'cancelled') {
+                    <button class="btn-validate" (click)="validatePayment(order)" title="Valider le paiement">
+                      ✅ Valider
+                    </button>
+                  }
+                  <button class="btn-invoice" (click)="viewInvoice(order)">📄 Facture</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+
+  <!-- TAB 3: INVENTORY & STOCKS -->
+  @if (activeTab() === 'inventory') {
+    <div class="tab-pane">
+      <div class="inventory-top-info">
+        <div>
+          <h3>Gestion de l'Inventaire & Suivi des Stocks</h3>
+          <p>Mise à jour en temps réel de l'inventaire et des réapprovisionnements</p>
+        </div>
+      </div>
+
+      <div class="table-card">
+        <table class="erp-table">
+          <thead>
+            <tr>
+              <th>SKU & Produit</th>
+              <th>Catégorie</th>
+              <th>Fournisseur Agréé</th>
+              <th>Prix Vente</th>
+              <th>Coût Fournisseur</th>
+              <th>Stock Actuel</th>
+              <th>Seuil Min</th>
+              <th>Statut</th>
+              <th>Ajustement Immédiat</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (prod of marketService.products(); track prod.id) {
+              <tr [class.row-alert]="prod.stock <= prod.minStockAlert">
+                <td>
+                  <div class="prod-cell">
+                    <img [src]="prod.image" [alt]="prod.name" class="table-thumb" (error)="onImgError($event)" />
+                    <div>
+                      <strong>{{ prod.name }}</strong>
+                      <div class="sku-sub">SKU: {{ prod.sku }}</div>
+                    </div>
+                  </div>
+                </td>
+                <td>{{ prod.category }}</td>
+                <td>{{ prod.supplierName }}</td>
+                <td>{{ prod.price }} DT</td>
+                <td>{{ prod.supplierPrice }} DT</td>
+                <td><strong class="stock-number">{{ prod.stock }}</strong></td>
+                <td>{{ prod.minStockAlert }}</td>
+                <td>
+                  @if (prod.stock <= prod.minStockAlert) {
+                    <span class="status-badge red">⚠️ Stock Faible</span>
+                  } @else {
+                    <span class="status-badge green">En stock</span>
+                  }
+                </td>
+                <td>
+                  <div class="quick-adjust-group">
+                    <button class="btn-qty minus" (click)="marketService.adjustStock(prod.id, -1, 'Ajustement manuel (-1)')" title="Diminuer stock">-1</button>
+                    <button class="btn-qty plus" (click)="marketService.adjustStock(prod.id, 5, 'Arrivage atelier (+5)')" title="Ajouter stock">+5</button>
+                    <button class="btn-stock-reassort" (click)="openStockModal(prod)">Réassort</button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+
+  <!-- TAB 4: SUPPLIERS DIRECTORY -->
+  @if (activeTab() === 'suppliers') {
+    <div class="tab-pane">
+      <div class="section-header-bar">
+        <h3>Répertoire des Fournisseurs & Artisans Partenaires</h3>
+        <button class="btn-sm-primary" (click)="showSupplierForm.set(!showSupplierForm())">
+          {{ showSupplierForm() ? '✕ Fermer' : '➕ Nouveau Fournisseur' }}
+        </button>
+      </div>
+
+      @if (showSupplierForm()) {
+        <div class="inline-form-card">
+          <h4>Enregistrer un nouveau fournisseur</h4>
+          <div class="inline-form-grid">
+            <input type="text" [value]="supName()" (input)="supName.set($any($event.target).value)" placeholder="Nom de l'atelier *" />
+            <input type="text" [value]="supContact()" (input)="supContact.set($any($event.target).value)" placeholder="Nom du responsable *" />
+            <input type="text" [value]="supSpecialty()" (input)="supSpecialty.set($any($event.target).value)" placeholder="Spécialité (Poterie, Tissage...)" />
+            <input type="text" [value]="supCity()" (input)="supCity.set($any($event.target).value)" placeholder="Ville (Nabeul, Sfax...)" />
+            <input type="text" [value]="supPhone()" (input)="supPhone.set($any($event.target).value)" placeholder="Téléphone (+216...) *" />
+            <input type="email" [value]="supEmail()" (input)="supEmail.set($any($event.target).value)" placeholder="Email *" />
+          </div>
+          <button class="btn-sm-primary" (click)="submitNewSupplier()">Enregistrer Fournisseur</button>
+        </div>
+      }
+
+      <div class="suppliers-grid">
+        @for (sup of marketService.suppliers(); track sup.id) {
+          <div class="supplier-card-erp">
+            <div class="sup-card-header">
+              <div>
+                <h4>{{ sup.name }}</h4>
+                <p class="city-pin">📍 {{ sup.city }} — {{ sup.specialty }}</p>
+              </div>
+              <span class="sup-rating">⭐ {{ sup.rating }}</span>
+            </div>
+
+            <div class="sup-info-grid">
+              <div class="info-item">
+                <span class="lbl">Contact :</span>
+                <strong>{{ sup.contactPerson }}</strong>
+              </div>
+              <div class="info-item">
+                <span class="lbl">Tél / D17 :</span>
+                <strong>{{ sup.phone }}</strong>
+              </div>
+              <div class="info-item">
+                <span class="lbl">Solde Ventes :</span>
+                <strong class="text-green">{{ sup.balanceDT.toFixed(2) }} DT</strong>
+              </div>
+              <div class="info-item">
+                <span class="lbl">Achats B2B Effectués :</span>
+                <strong class="text-blue">{{ sup.totalB2BPurchasesDT }} DT</strong>
+              </div>
+            </div>
+
+            <div class="sup-card-footer">
+              <span class="prods-count">{{ sup.productsCount }} articles au catalogue</span>
+              <div class="sup-footer-btns">
+                @if (sup.balanceDT > 0) {
+                  <button class="btn-validate" (click)="marketService.payoutSupplier(sup.id, sup.balanceDT, 'D17')" title="Régler le solde par virement D17">
+                    💸 Verser {{ sup.balanceDT.toFixed(0) }} DT
+                  </button>
+                }
+                <button class="btn-view-sup" (click)="marketService.activeSupplierId.set(sup.id); marketService.setView('supplier')">
+                  Espace Fournisseur ➔
+                </button>
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+
+      @if (marketService.supplierPayouts().length > 0) {
+        <div class="payouts-history-section">
+          <h4>Historique des Virements Fournisseurs</h4>
+          <div class="table-card">
+            <table class="erp-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Fournisseur</th>
+                  <th>Référence</th>
+                  <th>Méthode</th>
+                  <th>Montant Versé</th>
+                  <th>Validé par</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (pay of marketService.supplierPayouts(); track pay.id) {
+                  <tr>
+                    <td>{{ pay.created_at }}</td>
+                    <td><strong>{{ pay.supplier_name }}</strong></td>
+                    <td>{{ pay.reference }}</td>
+                    <td>{{ pay.method }}</td>
+                    <td><strong class="text-green">{{ pay.amount_dt }} DT</strong></td>
+                    <td>{{ pay.actor }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- TAB 5: SECONDARY ADMINS MANAGEMENT -->
+  @if (activeTab() === 'admins') {
+    <div class="tab-pane">
+      <div class="section-header-bar">
+        <div>
+          <h3>🛡️ Équipe d'Administration & Admins Secondaires</h3>
+          <p class="sub-muted">Les Admins Secondaires valident les paiements D17/CB, expédient les colis et gèrent les stocks.</p>
+        </div>
+      </div>
+
+      @if (isSuperAdmin()) {
+        <div class="inline-form-card">
+          <h4>➕ Ajouter un nouvel Admin Secondaire</h4>
+          @if (adminError()) {
+            <div class="admin-error-banner">{{ adminError() }}</div>
+          }
+          <div class="inline-form-grid">
+            <input type="text" [value]="adminName()" (input)="adminName.set($any($event.target).value)" placeholder="Nom complet (ex: Salma Gharbi) *" />
+            <input type="email" [value]="adminEmail()" (input)="adminEmail.set($any($event.target).value)" placeholder="Email (ex: salma@darna.tn) *" />
+            <input type="text" [value]="adminPhone()" (input)="adminPhone.set($any($event.target).value)" placeholder="Téléphone (ex: 99112233) *" />
+            <input type="password" [value]="adminPassword()" (input)="adminPassword.set($any($event.target).value)" placeholder="Mot de passe initial" />
+          </div>
+          <button class="btn-sm-primary" (click)="submitNewSecondaryAdmin()">Créer Compte Admin Secondaire</button>
+        </div>
+      } @else {
+        <div class="restricted-notice">
+          🔒 Vous êtes connecté en mode <strong>Admin Secondaire</strong>. Seul l'Admin Principal peut créer, suspendre ou supprimer d'autres administrateurs.
+        </div>
+      }
+
+      <div class="table-card">
+        <table class="erp-table">
+          <thead>
+            <tr>
+              <th>Nom</th>
+              <th>Email</th>
+              <th>Téléphone</th>
+              <th>Rôle</th>
+              <th>Permissions</th>
+              <th>Statut</th>
+              @if (isSuperAdmin()) {
+                <th>Actions</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (adm of marketService.admins(); track adm.id) {
+              <tr>
+                <td><strong>{{ adm.name }}</strong></td>
+                <td>{{ adm.email }}</td>
+                <td>{{ adm.phone }}</td>
+                <td>
+                  <span class="status-badge" [class.blue]="adm.role === 'super_admin'" [class.amber]="adm.role === 'secondary_admin'">
+                    {{ adm.role === 'super_admin' ? '👑 Admin Principal' : '🛡️ Admin Secondaire' }}
+                  </span>
+                </td>
+                <td>
+                  <div class="perm-chips">
+                    @for (p of adm.permissions; track p) {
+                      <span class="chip-sm">{{ p }}</span>
+                    }
+                  </div>
+                </td>
+                <td>
+                  <span class="status-badge" [class.green]="adm.active" [class.red]="!adm.active">
+                    {{ adm.active ? 'Actif ✓' : 'Suspendu' }}
+                  </span>
+                </td>
+                @if (isSuperAdmin()) {
+                  <td class="actions-cell">
+                    @if (adm.role === 'secondary_admin') {
+                      <button class="btn-invoice" (click)="toggleAdminActive(adm.id, !adm.active)">
+                        {{ adm.active ? 'Suspendre' : 'Activer' }}
+                      </button>
+                      <button class="btn-danger-sm" (click)="deleteAdmin(adm.id)">Supprimer</button>
+                    } @else {
+                      <span class="sub-muted">Compte Maître</span>
+                    }
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+
+  <!-- TAB 6: CONTACT MESSAGES INBOX -->
+  @if (activeTab() === 'messages') {
+    <div class="tab-pane">
+      <div class="section-header-bar">
+        <h3>📩 Messages & Demandes Clients</h3>
+      </div>
+
+      @if (marketService.messages().length === 0) {
+        <p class="empty-text">Aucun message reçu.</p>
+      } @else {
+        <div class="messages-list">
+          @for (m of marketService.messages(); track m.id) {
+            <div class="msg-card" [class.unread]="m.status === 'new'">
+              <div class="msg-top">
+                <div>
+                  <strong>{{ m.subject }}</strong> — <span>{{ m.name }}</span>
+                  <div class="sub-invoice">📞 {{ m.phone }} | ✉️ {{ m.email }} | {{ m.created_at }}</div>
+                </div>
+                <span class="status-badge" [class.amber]="m.status === 'new'" [class.green]="m.status === 'resolved'">
+                  {{ m.status === 'new' ? 'Nouveau' : 'Traité ✓' }}
+                </span>
+              </div>
+              <p class="msg-body">{{ m.message }}</p>
+              @if (m.status === 'new') {
+                <button class="btn-validate" (click)="marketService.resolveContactMessage(m.id)">✓ Marquer comme traité</button>
+              }
+            </div>
+          }
+        </div>
+      }
+    </div>
+  }
+
+  <!-- TAB 7: AUDIT LOG -->
+  @if (activeTab() === 'audit') {
+    <div class="tab-pane">
+      <div class="table-card">
+        <table class="erp-table">
+          <thead>
+            <tr>
+              <th>Date & Heure</th>
+              <th>Produit</th>
+              <th>Type de Mouvement</th>
+              <th>Quantité</th>
+              <th>Stock Restant</th>
+              <th>Motif / Réf</th>
+              <th>Opérateur / Auteur</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (mov of marketService.stockMovements(); track mov.id) {
+              <tr>
+                <td>{{ mov.timestamp }}</td>
+                <td><strong>{{ mov.productName }}</strong></td>
+                <td>
+                  @if (mov.type === 'in') {
+                    <span class="status-badge green">Entrée Stock (+)</span>
+                  } @else if (mov.type === 'out') {
+                    <span class="status-badge blue">Sortie Vente (-)</span>
+                  } @else {
+                    <span class="status-badge amber">Ajustement</span>
+                  }
+                </td>
+                <td><strong>{{ mov.quantity }} unités</strong></td>
+                <td>{{ mov.remainingStock }}</td>
+                <td>{{ mov.reason }}</td>
+                <td><span class="badge-actor">{{ mov.actor }}</span></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+
+  <!-- INVOICE PREVIEW MODAL -->
+  @if (selectedInvoiceOrder()) {
+    <div class="modal-backdrop" (click)="closeInvoice()">
+      <div class="invoice-modal-card" (click)="$event.stopPropagation()">
+        <div class="invoice-actions-bar">
+          <button class="btn-print" (click)="printInvoice()">🖨️ Imprimer la Facture</button>
+          <button class="btn-close-inv" (click)="closeInvoice()">✕ Fermer</button>
+        </div>
+
+        <div class="official-invoice">
+          <div class="invoice-header">
+            <div>
+              <h1 class="logo-text">DARNA MARKET 🇹🇳</h1>
+              <p class="company-desc">Plateforme Tunisienne de Commerce Électronique & Marketplace Artisanale</p>
+              <p class="tax-info">Matricule Fiscal : 1589421/B/A/M/000 — Registre Commerce : B0148922023</p>
+            </div>
+            <div class="invoice-meta-box">
+              <h2>FACTURE OFFICIELLE</h2>
+              <p><strong>N° Facture :</strong> {{ selectedInvoiceOrder()?.invoiceNumber }}</p>
+              <p><strong>N° Commande :</strong> {{ selectedInvoiceOrder()?.orderNumber }}</p>
+              <p><strong>Date d'émission :</strong> {{ selectedInvoiceOrder()?.date }}</p>
+            </div>
+          </div>
+
+          <div class="invoice-parties">
+            <div class="party-box">
+              <span class="party-title">Émetteur :</span>
+              <strong>Darna Market S.A.R.L</strong>
+              <p>Avenue Habib Bourguiba, Centre Ville, Tunis</p>
+              <p>Tél : +216 71 500 600 — contact&#64;darna.tn</p>
+            </div>
+            <div class="party-box">
+              <span class="party-title">Destinataire / Client :</span>
+              <strong>{{ selectedInvoiceOrder()?.customerName }}</strong>
+              <p>{{ selectedInvoiceOrder()?.customerAddress }}</p>
+              <p>{{ selectedInvoiceOrder()?.customerCity }}, Tunisie</p>
+              <p>Téléphone : {{ selectedInvoiceOrder()?.customerPhone }}</p>
+            </div>
+          </div>
+
+          <div class="invoice-payment-method-box">
+            <span>Mode de Règlement Appliqué :</span>
+            @if (selectedInvoiceOrder()?.paymentMethod === 'd17') {
+              <strong>📱 Application Mobile D17 (La Poste Tunisienne)</strong>
+              <p>Compte D17 Client : {{ selectedInvoiceOrder()?.paymentDetails?.d17Phone }} | Réf Transaction : {{ selectedInvoiceOrder()?.paymentDetails?.d17TransactionCode }}</p>
+            } @else if (selectedInvoiceOrder()?.paymentMethod === 'credit_card') {
+              <strong>💳 Carte Bancaire (Monétique Tunisie / CIB / Visa)</strong>
+              <p>Porteur : {{ selectedInvoiceOrder()?.paymentDetails?.cardHolder }} | Carte : {{ selectedInvoiceOrder()?.paymentDetails?.cardNumber }}</p>
+            } @else {
+              <strong>💵 Paiement en espèces à la livraison</strong>
+            }
+            <div class="invoice-status">
+              Statut du Paiement : <strong>{{ selectedInvoiceOrder()?.paymentStatus === 'paid' ? 'RÉGLÉ (ACQUITTÉ)' : 'EN COURS DE TRAITEMENT' }}</strong>
+            </div>
+          </div>
+
+          <table class="inv-table">
+            <thead>
+              <tr>
+                <th>Désignation Article</th>
+                <th>Quantité</th>
+                <th>Prix Unitaire HT</th>
+                <th>Total HT</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of selectedInvoiceOrder()?.items; track item.productId) {
+                <tr>
+                  <td>{{ item.productName }} ({{ item.category }})</td>
+                  <td>{{ item.quantity }}</td>
+                  <td>{{ item.unitPrice }} DT</td>
+                  <td>{{ item.totalPrice }} DT</td>
+                </tr>
+              }
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colspan="3">Frais de transport & livraison :</td>
+                <td>{{ selectedInvoiceOrder()?.shippingFee }} DT</td>
+              </tr>
+              <tr class="inv-total-row">
+                <td colspan="3"><strong>TOTAL NET À PAYER (TTC) :</strong></td>
+                <td><strong>{{ selectedInvoiceOrder()?.totalAmount }} DT</strong></td>
+              </tr>
+            </tfoot>
+          </table>
+
+          <div class="invoice-footer-legal">
+            <p>Facture générée automatiquement par le système ERP Darna Market.</p>
+            <p>Validé par : {{ selectedInvoiceOrder()?.validatedBy || 'Service Commercial Darna Market' }}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- STOCK ADJUSTMENT MODAL -->
+  @if (adjustingProduct()) {
+    <div class="modal-backdrop" (click)="closeStockModal()">
+      <div class="stock-modal-card" (click)="$event.stopPropagation()">
+        <h3>Réapprovisionnement Stock ERP</h3>
+        <p class="stock-prod-name">{{ adjustingProduct()?.name }} (SKU: {{ adjustingProduct()?.sku }})</p>
+        <p class="current-stock-info">Stock actuel : <strong>{{ adjustingProduct()?.stock }} unités</strong></p>
+
+        <div class="form-group">
+          <label>Quantité à ajouter au stock :</label>
+          <input type="number" [value]="adjustmentQty()" (input)="adjustmentQty.set(+$any($event.target).value)" min="1" />
+        </div>
+
+        <div class="form-group">
+          <label>Motif du mouvement d'entrée :</label>
+          <select [value]="adjustmentReason()" (change)="adjustmentReason.set($any($event.target).value)">
+            <option value="Livraison atelier artisan">Livraison atelier artisan</option>
+            <option value="Ajustement inventaire physique">Ajustement inventaire physique</option>
+            <option value="Retour client conforme">Retour client conforme</option>
+          </select>
+        </div>
+
+        <div class="stock-modal-actions">
+          <button class="btn-secondary" (click)="closeStockModal()">Annuler</button>
+          <button class="btn-primary" (click)="confirmStockAdjustment()">Valider l'entrée en stock</button>
+        </div>
+      </div>
+    </div>
+  }
+
+</section>

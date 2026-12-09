@@ -1,0 +1,103 @@
+<div class="auth-backdrop" (click)="close()">
+  <div class="auth-card" (click)="$event.stopPropagation()">
+    <div class="auth-header">
+      <div>
+        <h3>🔐 Compte Darna Market</h3>
+        <p>Connectez-vous ou créez votre compte Client / Fournisseur</p>
+      </div>
+      <button class="close-btn" (click)="close()">✕</button>
+    </div>
+
+    <div class="auth-tabs">
+      <button [class.active]="mode() === 'login'" (click)="mode.set('login'); errorMsg.set(null)">
+        Connexion
+      </button>
+      <button [class.active]="mode() === 'register'" (click)="mode.set('register'); errorMsg.set(null)">
+        Créer un Compte
+      </button>
+    </div>
+
+    @if (errorMsg()) {
+      <div class="error-box">{{ errorMsg() }}</div>
+    }
+
+    @if (mode() === 'login') {
+      <form class="auth-form" (ngSubmit)="submitLogin()">
+        <div class="field">
+          <label>Email</label>
+          <input type="email" [value]="loginEmail()" (input)="loginEmail.set($any($event.target).value)" placeholder="ex: client@darna.tn" required />
+        </div>
+        <div class="field">
+          <label>Mot de passe</label>
+          <input type="password" [value]="loginPassword()" (input)="loginPassword.set($any($event.target).value)" placeholder="••••••••" required />
+        </div>
+        <button type="submit" class="btn-submit" [disabled]="loading()">
+          {{ loading() ? 'Vérification...' : 'Se Connecter' }}
+        </button>
+      </form>
+
+      <div class="quick-accounts">
+        <span class="quick-title">Accès rapide comptes démo (mdp: <code>darna2026</code>) :</span>
+        <div class="quick-grid">
+          <button type="button" (click)="quickLogin('client@darna.tn')">👤 Client</button>
+          <button type="button" (click)="quickLogin('fournisseur@darna.tn')">🏭 Fournisseur</button>
+          <button type="button" (click)="quickLogin('amira.admin@darna.tn')">🛡️ Admin Secondaire</button>
+          <button type="button" (click)="quickLogin('admin@darna.tn')">👑 Admin Principal</button>
+        </div>
+      </div>
+    } @else {
+      <form class="auth-form" (ngSubmit)="submitRegister()">
+        <div class="field">
+          <label>Type de compte</label>
+          <select [value]="regRole()" (change)="regRole.set($any($event.target).value)">
+            <option value="client">👤 Client Acheteur</option>
+            <option value="supplier">🏭 Fournisseur / Artisan (Vente & Achats B2B)</option>
+          </select>
+        </div>
+
+        <div class="two-col">
+          <div class="field">
+            <label>Nom complet *</label>
+            <input type="text" [value]="regName()" (input)="regName.set($any($event.target).value)" placeholder="Nom et prénom" required />
+          </div>
+          <div class="field">
+            <label>Téléphone tunisien *</label>
+            <input type="text" [value]="regPhone()" (input)="regPhone.set($any($event.target).value)" placeholder="98 123 456" required />
+          </div>
+        </div>
+
+        @if (regRole() === 'supplier') {
+          <div class="two-col">
+            <div class="field">
+              <label>Nom de l'atelier / Entreprise *</label>
+              <input type="text" [value]="regCompanyName()" (input)="regCompanyName.set($any($event.target).value)" placeholder="Atelier..." />
+            </div>
+            <div class="field">
+              <label>Ville</label>
+              <input type="text" [value]="regCity()" (input)="regCity.set($any($event.target).value)" placeholder="Nabeul, Sfax..." />
+            </div>
+          </div>
+          <div class="field">
+            <label>Spécialité artisanale</label>
+            <input type="text" [value]="regSpecialty()" (input)="regSpecialty.set($any($event.target).value)" placeholder="Poterie, Tissage, Terroir..." />
+          </div>
+        }
+
+        <div class="two-col">
+          <div class="field">
+            <label>Email *</label>
+            <input type="email" [value]="regEmail()" (input)="regEmail.set($any($event.target).value)" placeholder="email@exemple.tn" required />
+          </div>
+          <div class="field">
+            <label>Mot de passe *</label>
+            <input type="password" [value]="regPassword()" (input)="regPassword.set($any($event.target).value)" placeholder="Min. 4 caractères" required />
+          </div>
+        </div>
+
+        <button type="submit" class="btn-submit" [disabled]="loading()">
+          {{ loading() ? 'Création en cours...' : 'Créer mon compte' }}
+        </button>
+      </form>
+    }
+  </div>
+</div>

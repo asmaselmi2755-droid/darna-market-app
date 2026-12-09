@@ -1,0 +1,175 @@
+<section class="products-section" id="products-catalog">
+
+  <div class="section-header">
+    <p>NOTRE SÉLECTION ARTISANALE & TERROIR</p>
+    <h2>Nos Trésors de Tunisie</h2>
+    <span>
+      @if (marketService.currentRole() === 'supplier') {
+        <strong class="b2b-active-hint">⭐ Mode Fournisseur Activé : Vous profitez des tarifs de gros B2B réduits !</strong>
+      } @else {
+        <span>Poterie de Nabeul, Tissages de Kairouan, Huile d'olive du Sahel et Vannerie du Sud</span>
+      }
+    </span>
+  </div>
+
+  <!-- SEARCH & SORT TOOLBAR -->
+  <div class="catalog-toolbar">
+    <div class="search-box">
+      <span class="search-icon">🔍</span>
+      <input
+        type="text"
+        [value]="searchQuery()"
+        (input)="searchQuery.set($any($event.target).value)"
+        placeholder="Rechercher un produit, atelier, SKU..." />
+      @if (searchQuery()) {
+        <button class="clear-search" (click)="searchQuery.set('')">✕</button>
+      }
+    </div>
+
+    <div class="sort-box">
+      <label for="catalog-sort">Trier par :</label>
+      <select id="catalog-sort" [value]="sortBy()" (change)="sortBy.set($any($event.target).value)">
+        <option value="default">Sélection Darna</option>
+        <option value="price-asc">Prix croissant</option>
+        <option value="price-desc">Prix décroissant</option>
+        <option value="stock">Disponibilité en stock</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- CATEGORY FILTER BUTTONS -->
+  <div class="category-filters">
+    @for (cat of categories; track cat) {
+      <button class="filter-pill" [class.active]="marketService.selectedCategory() === cat" (click)="selectCategory(cat)">
+        @if (cat === 'Poterie') { 🏺 }
+        @else if (cat === 'Artisanat') { 🧺 }
+        @else if (cat === 'Produits du terroir') { 🫒 }
+        @else if (cat === 'Textiles') { 🧵 }
+        @else if (cat === 'Matières premières (B2B)') { 📦 }
+        {{ cat }}
+      </button>
+    }
+  </div>
+
+  <!-- EMPTY RESULT STATE -->
+  @if (filteredProducts().length === 0) {
+    <div class="empty-catalog">
+      <p>Aucun produit ne correspond à votre recherche.</p>
+      <button class="filter-pill active" (click)="searchQuery.set(''); selectCategory('Tous')">
+        Réinitialiser les filtres
+      </button>
+    </div>
+  }
+
+  <!-- PRODUCTS GRID -->
+  <div class="products-grid">
+    @for (product of filteredProducts(); track product.id) {
+      <div class="product-card" [class.b2b-raw]="product.isRawMaterial" [class.out-of-stock]="product.stock <= 0">
+
+        <div class="img-container" (click)="openDetail(product)" title="Voir la fiche produit">
+          <img [src]="product.image" [alt]="product.name" (error)="onImageError($event)" />
+          @if (product.isRawMaterial) {
+            <span class="ribbon-b2b">Matière B2B</span>
+          }
+          @if (product.stock <= 0) {
+            <span class="ribbon-stock">Rupture de stock</span>
+          } @else if (product.stock <= product.minStockAlert) {
+            <span class="ribbon-stock">Stock Faible ({{ product.stock }})</span>
+          }
+        </div>
+
+        <div class="product-info">
+          <div class="supplier-byline">
+            <span>{{ product.category }}</span> • <small>{{ product.supplierName }}</small>
+          </div>
+
+          <h3 class="clickable-title" (click)="openDetail(product)">{{ product.name }}</h3>
+          <p class="product-desc">{{ product.description }}</p>
+
+          <div class="price-row">
+            @if (marketService.currentRole() === 'supplier') {
+              <div class="supplier-price-block">
+                <span class="label-b2b">Prix Fournisseur :</span>
+                <strong class="price-highlight">{{ product.supplierPrice }} DT</strong>
+                <span class="public-strikethrough">{{ product.price }} DT</span>
+              </div>
+            } @else {
+              <div class="client-price-block">
+                <strong class="price-highlight">{{ product.price }} DT</strong>
+                <small class="tax-tag">TTC</small>
+              </div>
+            }
+
+            <span class="stock-status" [class.alert]="product.stock <= product.minStockAlert">
+              {{ product.stock > 0 ? 'Stock : ' + product.stock : 'Épuisé' }}
+            </span>
+          </div>
+
+          <div class="card-actions">
+            <button class="btn-add-cart" [disabled]="product.stock <= 0" (click)="addToCart(product)">
+              {{ product.stock > 0 ? '🛒 Ajouter au Panier' : 'Indisponible' }}
+            </button>
+            <button class="btn-buy-instant" [disabled]="product.stock <= 0" (click)="buyNow(product)">
+              ⚡ Payer (D17 / CB)
+            </button>
+          </div>
+        </div>
+
+      </div>
+    }
+  </div>
+
+</section>
+
+<!-- PRODUCT DETAIL MODAL -->
+@if (marketService.selectedProductDetail(); as detail) {
+  <div class="detail-backdrop" (click)="marketService.closeProductDetail()">
+    <div class="detail-modal" (click)="$event.stopPropagation()">
+      <button class="detail-close" (click)="marketService.closeProductDetail()">✕</button>
+      <div class="detail-layout">
+        <div class="detail-img-wrap">
+          <img [src]="detail.image" [alt]="detail.name" (error)="onImageError($event)" />
+        </div>
+        <div class="detail-body">
+          <span class="detail-cat">{{ detail.category }} • Réf: {{ detail.sku }}</span>
+          <h2>{{ detail.name }}</h2>
+          <p class="detail-supplier">Atelier / Producteur : <strong>{{ detail.supplierName }}</strong></p>
+          <p class="detail-desc">{{ detail.description }}</p>
+
+          <div class="detail-price-box">
+            @if (marketService.currentRole() === 'supplier') {
+              <span class="b2b-lbl">Tarif Fournisseur Gros B2B :</span>
+              <strong>{{ detail.supplierPrice }} DT</strong>
+              <small class="old-px">(Public : {{ detail.price }} DT)</small>
+            } @else {
+              <strong>{{ detail.price }} DT TTC</strong>
+            }
+            <span class="detail-stock" [class.low]="detail.stock <= detail.minStockAlert">
+              {{ detail.stock > 0 ? detail.stock + ' en stock' : 'Rupture de stock' }}
+            </span>
+          </div>
+
+          @if (detail.stock > 0) {
+            <div class="detail-qty-row">
+              <span>Quantité :</span>
+              <div class="qty-picker">
+                <button (click)="detailQuantity.set(detailQuantity() > 1 ? detailQuantity() - 1 : 1)">-</button>
+                <span>{{ detailQuantity() }}</span>
+                <button (click)="detailQuantity.set(detailQuantity() < detail.stock ? detailQuantity() + 1 : detail.stock)">+</button>
+              </div>
+            </div>
+
+            <div class="detail-actions">
+              <button class="btn-add-cart" (click)="addToCart(detail, detailQuantity()); marketService.closeProductDetail()">
+                🛒 Ajouter ({{ detailQuantity() }}) au Panier
+              </button>
+              <button class="btn-buy-instant" (click)="buyNow(detail, detailQuantity())">
+                ⚡ Commander & Payer (D17 / CB)
+              </button>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+}

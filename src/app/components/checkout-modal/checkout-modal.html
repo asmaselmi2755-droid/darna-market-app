@@ -1,0 +1,409 @@
+<div class="modal-backdrop" (click)="closeModal()">
+  <div class="modal-container" (click)="$event.stopPropagation()">
+
+    <!-- NORMAL CHECKOUT FLOW -->
+    @if (!showSuccessModal()) {
+      <div class="modal-header">
+        <div>
+          <h2>Finalisation & Paiement de votre commande</h2>
+          <p class="subtitle">
+            @if (marketService.currentRole() === 'supplier') {
+              <span class="badge b2b-badge">Mode Fournisseur : Achat B2B avec Tarif Réduit</span>
+            } @else {
+              <span>Darna Market Tunisie — Produits artisanaux & du terroir</span>
+            }
+          </p>
+        </div>
+        <button class="close-btn" (click)="closeModal()">✕</button>
+      </div>
+
+      <div class="modal-body">
+        
+        <!-- STEP 1: CART RECAP -->
+        <section class="checkout-section">
+          <div class="section-title">
+            <span class="step-num">1</span>
+            <h3>Récapitulatif des articles ({{ marketService.cartItemCount() }})</h3>
+          </div>
+
+          <div class="cart-items-preview">
+            @for (item of marketService.cart(); track item.product.id) {
+              <div class="cart-item-row">
+                <img [src]="item.product.image" [alt]="item.product.name" class="item-thumb" (error)="onImgError($event)" />
+                <div class="item-details">
+                  <h4>{{ item.product.name }}</h4>
+                  <p class="item-cat">{{ item.product.category }} — Réf: {{ item.product.sku }}</p>
+                  <div class="item-qty-row">
+                    <span class="qty-badge">Qté : {{ item.quantity }}</span>
+                    @if (item.isSupplierRate) {
+                      <span class="b2b-tag">Tarif Fournisseur Gros : {{ item.unitPrice }} DT</span>
+                    } @else {
+                      <span class="price-tag">{{ item.unitPrice }} DT</span>
+                    }
+                  </div>
+                </div>
+                <div class="item-total">
+                  <strong>{{ item.unitPrice * item.quantity }} DT</strong>
+                </div>
+              </div>
+            }
+          </div>
+
+          <div class="order-summary-box">
+            <div class="summary-line">
+              <span>Sous-total articles :</span>
+              <span>{{ marketService.cartSubtotal() }} DT</span>
+            </div>
+            <div class="summary-line">
+              <span>Livrance standard en Tunisie :</span>
+              <span>
+                @if (marketService.cartShipping() === 0) {
+                  <span class="free-shipping">Gratuite (Offre Fournisseur)</span>
+                } @else {
+                  <span>{{ marketService.cartShipping() }} DT</span>
+                }
+              </span>
+            </div>
+            <div class="summary-line total-line">
+              <span>Total à régler :</span>
+              <strong class="highlight-total">{{ marketService.cartTotal() }} DT</strong>
+            </div>
+          </div>
+        </section>
+
+        <!-- STEP 2: SHIPPING ADDRESS -->
+        <section class="checkout-section">
+          <div class="section-title">
+            <span class="step-num">2</span>
+            <h3>Coordonnées de livraison en Tunisie</h3>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Nom complet / Raison sociale *</label>
+              <input type="text" [value]="customerName()" (input)="customerName.set($any($event.target).value)" placeholder="ex: Ahmed Ben Salah" required />
+            </div>
+
+            <div class="form-group">
+              <label>Numéro de téléphone tunisien *</label>
+              <input type="text" [value]="customerPhone()" (input)="customerPhone.set($any($event.target).value)" placeholder="ex: 98 123 456" required />
+            </div>
+
+            <div class="form-group">
+              <label>Gouvernorat / Ville *</label>
+              <select [value]="customerCity()" (change)="customerCity.set($any($event.target).value)">
+                @for (city of tunisianCities; track city) {
+                  <option [value]="city">{{ city }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="form-group full-width">
+              <label>Adresse complète de livraison *</label>
+              <input type="text" [value]="customerAddress()" (input)="customerAddress.set($any($event.target).value)" placeholder="ex: 12 Rue de la République, 4ème étage" required />
+            </div>
+          </div>
+        </section>
+
+        <!-- STEP 3: PAYMENT METHOD (STRICT REQUIREMENT BEFORE VALIDATION) -->
+        <section class="checkout-section payment-section" [class.payment-not-selected]="!selectedPaymentMethod()">
+          <div class="section-title">
+            <span class="step-num step-highlight">3</span>
+            <div>
+              <h3>Mode de paiement obligatoire</h3>
+              <p class="section-desc">
+                Conformément aux règles de sécurité, vous devez impérativement choisir comment régler avant de valider.
+              </p>
+            </div>
+          </div>
+
+          @if (!selectedPaymentMethod()) {
+            <div class="alert-banner warning">
+              <span class="alert-icon">⚠️</span>
+              <div>
+                <strong>Attention : La commande ne peut pas être validée sans mode de paiement !</strong>
+                <p>Veuillez cliquer ci-dessous sur <strong>D17</strong> ou <strong>Carte Bancaire</strong> pour continuer.</p>
+              </div>
+            </div>
+          }
+
+          <div class="payment-methods-grid">
+            
+            <!-- OPTION 1: D17 (La Poste Tunisienne) -->
+            <div class="payment-card" 
+                 [class.active]="selectedPaymentMethod() === 'd17'"
+                 (click)="selectPaymentMethod('d17')">
+              <div class="card-radio">
+                <input type="radio" name="paymentMethod" [checked]="selectedPaymentMethod() === 'd17'" />
+              </div>
+              <div class="card-content">
+                <div class="payment-logo-row">
+                  <div class="d17-logo-badge">D17</div>
+                  <span class="payment-name">Paiement Mobile D17</span>
+                </div>
+                <p class="payment-desc">La Poste Tunisienne (Application D17 & Carte e-Dinar)</p>
+                <span class="instant-tag">⚡ Validation immédiate</span>
+              </div>
+            </div>
+
+            <!-- OPTION 2: CARTE BANCAIRE (Monétique Tunisie / CIB / Visa) -->
+            <div class="payment-card"
+                 [class.active]="selectedPaymentMethod() === 'credit_card'"
+                 (click)="selectPaymentMethod('credit_card')">
+              <div class="card-radio">
+                <input type="radio" name="paymentMethod" [checked]="selectedPaymentMethod() === 'credit_card'" />
+              </div>
+              <div class="card-content">
+                <div class="payment-logo-row">
+                  <span class="cb-icon">💳</span>
+                  <span class="payment-name">Carte Bancaire / CIB</span>
+                </div>
+                <p class="payment-desc">Visa, Mastercard, Cartes GIM-TEL & Banques tunisiennes</p>
+                <span class="secure-tag">🔒 Sécurisé 3D Secure</span>
+              </div>
+            </div>
+
+            <!-- OPTION 3: PAIEMENT À LA LIVRAISON -->
+            <div class="payment-card"
+                 [class.active]="selectedPaymentMethod() === 'cash_on_delivery'"
+                 (click)="selectPaymentMethod('cash_on_delivery')">
+              <div class="card-radio">
+                <input type="radio" name="paymentMethod" [checked]="selectedPaymentMethod() === 'cash_on_delivery'" />
+              </div>
+              <div class="card-content">
+                <div class="payment-logo-row">
+                  <span class="cash-icon">💵</span>
+                  <span class="payment-name">Paiement à la livraison</span>
+                </div>
+                <p class="payment-desc">Paiement en espèces lors de la réception du colis</p>
+                <span class="cod-tag">📦 Contre-remboursement</span>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- DETAILED PAYMENT INPUTS ACCORDING TO SELECTION -->
+          @if (selectedPaymentMethod() === 'd17') {
+            <div class="payment-details-box d17-box">
+              <div class="box-header">
+                <div class="d17-mini-badge">D17</div>
+                <div>
+                  <h4>Instructions pour le règlement par D17</h4>
+                  <p>Numéro Marchand Darna Market : <strong>+216 98 123 456</strong> (Code Marchand: <strong>D17-7890</strong>)</p>
+                </div>
+              </div>
+
+              <div class="d17-info-alert">
+                ℹ️ Ouvrez votre application <strong>D17</strong> sur votre smartphone, sélectionnez <em>« Paiement Marchand »</em> ou <em>« Virement d'argent »</em> pour le montant de <strong>{{ marketService.cartTotal() }} DT</strong>.
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label>Votre numéro de téléphone lié à D17 / e-Dinar *</label>
+                  <input type="text" [value]="d17Phone()" (input)="d17Phone.set($any($event.target).value)" placeholder="8 chiffres (ex: 98450120)" />
+                </div>
+                <div class="form-group">
+                  <label>Code ou Référence de transaction D17</label>
+                  <input type="text" [value]="d17TransactionCode()" (input)="d17TransactionCode.set($any($event.target).value)" placeholder="ex: D17-TX-90421" />
+                </div>
+              </div>
+              <p class="hint-text">✓ Optionnel : saisissez votre référence de transaction D17 pour validation immédiate, sinon un Admin Secondaire vérifiera et validera votre virement de {{ marketService.cartTotal() }} DT.</p>
+            </div>
+          }
+
+          @if (selectedPaymentMethod() === 'credit_card') {
+            <div class="payment-details-box cb-box">
+              <div class="box-header">
+                <span class="cb-icon">💳</span>
+                <div>
+                  <h4>Paiement sécurisé par Carte Bancaire Nationale & Internationale</h4>
+                  <p>Compatible Banques Tunisiennes (STB, BIAT, Attijari, BNA, Amen Bank, etc.) et CIB</p>
+                </div>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group full-width">
+                  <label>Nom et prénom sur la carte *</label>
+                  <input type="text" [value]="cardHolder()" (input)="cardHolder.set($any($event.target).value)" placeholder="ex: AHMED BEN SALAH" />
+                </div>
+
+                <div class="form-group">
+                  <label>Numéro de la carte (16 chiffres) *</label>
+                  <input type="text" [value]="cardNumber()" (input)="onCardNumberInput($any($event.target).value)" placeholder="4152 7800 1234 5124" maxlength="19" />
+                </div>
+
+                <div class="form-group">
+                  <label>Date d'expiration *</label>
+                  <input type="text" [value]="cardExpiry()" (input)="onExpiryInput($any($event.target).value)" placeholder="MM/AA (ex: 12/28)" maxlength="5" />
+                </div>
+
+                <div class="form-group">
+                  <label>Code CVV (au dos) *</label>
+                  <input type="password" [value]="cardCvv()" (input)="cardCvv.set($any($event.target).value)" placeholder="3 chiffres" maxlength="4" />
+                </div>
+              </div>
+              <div class="security-notice">
+                🔒 Cryptage SSL 256 bits — Aucune donnée bancaire n'est conservée sans votre accord.
+              </div>
+            </div>
+          }
+
+          @if (selectedPaymentMethod() === 'cash_on_delivery') {
+            <div class="payment-details-box cod-box">
+              <div class="box-header">
+                <span class="cash-icon">💵</span>
+                <div>
+                  <h4>Règlement en espèces à la livraison</h4>
+                  <p>Vous paierez le livreur en espèces au moment où il vous remet votre colis.</p>
+                </div>
+              </div>
+              <p class="hint-text">
+                📞 Notre service client vous appellera au <strong>{{ customerPhone() || 'votre numéro' }}</strong> avant l'expédition pour confirmation.
+              </p>
+            </div>
+          }
+
+        </section>
+
+        @if (validationError()) {
+          <div class="alert-banner error">
+            {{ validationError() }}
+          </div>
+        }
+
+      </div>
+
+      <!-- FOOTER ACTIONS -->
+      <div class="modal-footer">
+        <button class="btn-secondary" (click)="closeModal()">
+          Annuler & Continuer mes achats
+        </button>
+
+        <!-- MAIN VALIDATION BUTTON: STRICTLY ENFORCED -->
+        @if (!selectedPaymentMethod()) {
+          <button class="btn-primary disabled" disabled title="Choisissez d'abord une méthode de paiement (D17 ou Carte Bancaire)">
+            ⚠️ Choisissez un mode de paiement d'abord
+          </button>
+        } @else {
+          <button class="btn-primary" [disabled]="isProcessing()" (click)="validateAndPay()">
+            @if (isProcessing()) {
+              <span class="spinner"></span> Validation du paiement...
+            } @else {
+              <span>
+                Confirmer & Payer {{ marketService.cartTotal() }} DT
+                @if (selectedPaymentMethod() === 'd17') {
+                  (via D17 📱)
+                } @else if (selectedPaymentMethod() === 'credit_card') {
+                  (par Carte 💳)
+                } @else {
+                  (à la livraison 📦)
+                }
+              </span>
+            }
+          </button>
+        }
+      </div>
+    }
+
+    <!-- ORDER CONFIRMATION & RECEIPT SCREEN -->
+    @if (showSuccessModal() && confirmedOrder()) {
+      <div class="success-screen">
+        <div class="success-header">
+          <div class="success-check-badge">✓</div>
+          <h2>Commande Confirmée & Validée !</h2>
+          <p class="success-subtitle">
+            Merci pour votre commande chez Darna Market. Votre paiement a été enregistré avec succès.
+          </p>
+        </div>
+
+        <div class="receipt-card">
+          <div class="receipt-top">
+            <div>
+              <h3>Darna Market 🇹🇳</h3>
+              <p class="receipt-meta">Plateforme Tunisienne d'Artisanat & Terroir</p>
+            </div>
+            <div class="receipt-ids">
+              <p><strong>N° Commande :</strong> {{ confirmedOrder()?.orderNumber }}</p>
+              <p><strong>N° Facture :</strong> {{ confirmedOrder()?.invoiceNumber }}</p>
+              <p><strong>Date :</strong> {{ confirmedOrder()?.date }}</p>
+            </div>
+          </div>
+
+          <div class="payment-confirmation-banner" [class.d17-confirmed]="confirmedOrder()?.paymentMethod === 'd17'" [class.cb-confirmed]="confirmedOrder()?.paymentMethod === 'credit_card'">
+            <div class="method-confirmed-info">
+              @if (confirmedOrder()?.paymentMethod === 'd17') {
+                <span class="method-tag d17">📱 Payé via D17 Mobile</span>
+                <p>N° Tél D17 : <strong>{{ confirmedOrder()?.paymentDetails?.d17Phone }}</strong> | Réf : <strong>{{ confirmedOrder()?.paymentDetails?.d17TransactionCode }}</strong></p>
+              } @else if (confirmedOrder()?.paymentMethod === 'credit_card') {
+                <span class="method-tag cb">💳 Payé par Carte Bancaire</span>
+                <p>Titulaire : <strong>{{ confirmedOrder()?.paymentDetails?.cardHolder }}</strong> | Carte : <strong>{{ confirmedOrder()?.paymentDetails?.cardNumber }}</strong></p>
+              } @else {
+                <span class="method-tag cod">💵 Règlement à la livraison</span>
+              }
+            </div>
+            <div class="status-badge paid">
+              Statut : {{ confirmedOrder()?.paymentStatus === 'paid' ? 'PAYÉ ✓' : 'EN ATTENTE VALIDATION' }}
+            </div>
+          </div>
+
+          <div class="receipt-delivery">
+            <strong>Adresse de livraison :</strong>
+            <p>{{ confirmedOrder()?.customerName }} — {{ confirmedOrder()?.customerPhone }}</p>
+            <p>{{ confirmedOrder()?.customerAddress }}, {{ confirmedOrder()?.customerCity }}</p>
+          </div>
+
+          <table class="receipt-table">
+            <thead>
+              <tr>
+                <th>Article</th>
+                <th>Qté</th>
+                <th>Prix Unitaire</th>
+                <th>Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of confirmedOrder()?.items; track item.productId) {
+                <tr>
+                  <td>{{ item.productName }}</td>
+                  <td>{{ item.quantity }}</td>
+                  <td>{{ item.unitPrice }} DT</td>
+                  <td>{{ item.totalPrice }} DT</td>
+                </tr>
+              }
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colspan="3">Frais de livraison :</td>
+                <td>{{ confirmedOrder()?.shippingFee }} DT</td>
+              </tr>
+              <tr class="receipt-total-row">
+                <td colspan="3"><strong>Total Général Réglé :</strong></td>
+                <td><strong>{{ confirmedOrder()?.totalAmount }} DT</strong></td>
+              </tr>
+            </tfoot>
+          </table>
+
+          <div class="receipt-footer-actions">
+            <button class="btn-outline" (click)="printInvoice()">
+              🖨️ Imprimer la Facture
+            </button>
+            <button class="btn-secondary" (click)="goToOrders()">
+              📦 Suivre mes commandes
+            </button>
+            @if (marketService.currentRole() === 'secondary_admin' || marketService.currentRole() === 'super_admin') {
+              <button class="btn-primary" (click)="goToErp()">
+                📊 Voir dans l'ERP / Gestionnaire
+              </button>
+            }
+            @if (marketService.currentRole() === 'supplier') {
+              <button class="btn-primary" (click)="goToSupplier()">
+                🏭 Retour Espace Fournisseur
+              </button>
+            }
+          </div>
+        </div>
+      </div>
+    }
+
+  </div>
+</div>
